@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Criador de Skin 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #111;
+        }
+
+        /* Site de fundo */
+        #background-site {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            border: none;
+            z-index: 1;
+        }
+
+        /* Camada do Jogo 3D por cima */
+        #game-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 10;
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.35); /* Leve transparência para ver o fundo */
+            backdrop-filter: blur(2px);
+            transition: opacity 0.3s ease;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: crosshair;
+        }
+
+        /* Painel de Controle / HUD */
+        .ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 20;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 14px;
+            padding: 18px;
+            width: 260px;
+            color: #fff;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+        }
+
+        .ui-panel h2 {
+            font-size: 1.1rem;
+            margin-bottom: 12px;
+            color: #38bdf8;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-group {
+            margin-bottom: 14px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+        }
+
+        .color-palette {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .color-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s;
+        }
+
+        .color-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .color-btn.active {
+            border-color: #fff;
+            box-shadow: 0 0 8px #38bdf8;
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 36px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: none;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 6px;
+        }
+
+        .btn-primary {
+            background: #0284c7;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0369a1;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .tips {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 20;
+            background: rgba(15, 23, 42, 0.8);
+            color: #cbd5e1;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* Botão para minimizar/mostrar o jogo */
+        #toggle-game {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 30;
+            padding: 10px 16px;
+            border-radius: 10px;
+            border: 1px solid #38bdf8;
+            background: rgba(15, 23, 42, 0.9);
+            color: #38bdf8;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Site carregando por trás -->
+    <iframe id="background-site" src="https://urlto.me/210Wr" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+
+    <!-- Botão flutuante para esconder/mostrar o jogo -->
+    <button id="toggle-game" onclick="toggleGame()">👁️ Esconder Jogo</button>
+
+    <!-- Overlay do Jogo 3D -->
+    <div id="game-overlay">
+        <div id="canvas-container"></div>
+
+        <div class="ui-panel">
+            <h2>🎨 Criador de Skin 3D</h2>
+            
+            <div class="control-group">
+                <label>Cores Rápidas:</label>
+                <div class="color-palette" id="palette">
+                    <div class="color-btn active" style="background: #ffcc99;" data-color="#ffcc99" title="Pele"></div>
+                    <div class="color-btn" style="background: #38bdf8;" data-color="#38bdf8" title="Azul"></div>
+                    <div class="color-btn" style="background: #ef4444;" data-color="#ef4444" title="Vermelho"></div>
+                    <div class="color-btn" style="background: #22c55e;" data-color="#22c55e" title="Verde"></div>
+                    <div class="color-btn" style="background: #1e293b;" data-color="#1e293b" title="Preto"></div>
+                    <div class="color-btn" style="background: #f8fafc;" data-color="#f8fafc" title="Branco"></div>
+                    <div class="color-btn" style="background: #eab308;" data-color="#eab308" title="Ouro"></div>
+                    <div class="color-btn" style="background: #a855f7;" data-color="#a855f7" title="Roxo"></div>
+                </div>
+                <label>Cor Personalizada:</label>
+                <input type="color" id="colorPicker" value="#ffcc99">
+            </div>
+
+            <div class="control-group">
+                <label>Ações:</label>
+                <button class="btn btn-primary" onclick="randomizeSkin()">🎲 Skin Aleatória</button>
+                <button class="btn btn-secondary" onclick="toggleHat()">🎩 Tirar / Por Chapéu</button>
+                <button class="btn btn-secondary" onclick="resetSkin()">🔄 Resetar Cores</button>
+                <button class="btn btn-secondary" onclick="toggleRotate()">⏯️ Auto-Girar</button>
+            </div>
+        </div>
+
+        <div class="tips">
+            🖱️ <b>Clique</b> em uma parte do boneco para pintar • <b>Arraste</b> para girar • <b>Scroll</b> para zoom
+        </div>
+    </div>
+
+    <!-- Importando Three.js via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        let selectedColor = '#ffcc99';
+        let autoRotate = true;
+        let hasHat = false;
+        const bodyParts = [];
+
+        // Configuração da Cena 3D
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 2.5, 7);
+
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        // Iluminação
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(5, 10, 7);
+        scene.add(dirLight);
+
+        const backLight = new THREE.DirectionalLight(0x38bdf8, 0.4);
+        backLight.position.set(-5, 5, -5);
+        scene.add(backLight);
+
+        // Controles de Câmera
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.target.set(0, 1.8, 0);
+
+        // Grupo do Personagem (Estilo Blocky / Roblox R6)
+        const character = new THREE.Group();
+        scene.add(character);
+
+        function createPart(w, h, d, x, y, z, color, name) {
+            const geometry = new THREE.BoxGeometry(w, h, d);
+            const material = new THREE.MeshStandardMaterial({ 
+                color: color,
+                roughness: 0.5,
+                metalness: 0.1
+            });
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(x, y, z);
+            mesh.name = name;
+            character.add(mesh);
+            bodyParts.push(mesh);
+            return mesh;
+        }
+
+        // Criando o Boneco
+        const head = createPart(1.1, 1.1, 1.1, 0, 3.3, 0, 0xffcc99, 'Cabeça');
+        const torso = createPart(1.5, 1.7, 0.8, 0, 1.9, 0, 0x38bdf8, 'Tronco');
+        const leftArm = createPart(0.65, 1.7, 0.65, -1.15, 1.9, 0, 0xffcc99, 'Braço Esquerdo');
+        const rightArm = createPart(0.65, 1.7, 0.65, 1.15, 1.9, 0, 0xffcc99, 'Braço Direito');
+        const leftLeg = createPart(0.7, 1.6, 0.75, -0.4, 0.25, 0, 0x1e293b, 'Perna Esquerda');
+        const rightLeg = createPart(0.7, 1.6, 0.75, 0.4, 0.25, 0, 0x1e293b, 'Perna Direita');
+
+        // Chapéu opcional
+        const hatGroup = new THREE.Group();
+        const hatBase = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.9, 0.9, 0.1, 32),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b })
+        );
+        const hatTop = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.55, 0.6, 0.7, 32),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b })
+        );
+        hatTop.position.y = 0.35;
+        hatGroup.add(hatBase);
+        hatGroup.add(hatTop);
+        hatGroup.position.set(0, 3.9, 0);
+        hatGroup.visible = false;
+        character.add(hatGroup);
+        bodyParts.push(hatBase, hatTop);
+
+        // Raycaster para clicar e pintar
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        renderer.domElement.addEventListener('pointerdown', (event) => {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(bodyParts);
+
+            if (intersects.length > 0) {
+                const target = intersects[0].object;
+                if (target.visible) {
+                    target.material.color.set(selectedColor);
+                }
+            }
+        });
+
+        // Seleção de cores na UI
+        const colorPicker = document.getElementById('colorPicker');
+        const paletteBtns = document.querySelectorAll('.color-btn');
+
+        paletteBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                paletteBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                selectedColor = btn.dataset.color;
+                colorPicker.value = selectedColor;
+            });
+        });
+
+        colorPicker.addEventListener('input', (e) => {
+            selectedColor = e.target.value;
+            paletteBtns.forEach(b => b.classList.remove('active'));
+        });
+
+        // Funções dos Botões
+        function randomizeSkin() {
+            bodyParts.forEach(part => {
+                const randomColor = Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
+                part.material.color.set('#' + randomColor);
+            });
+        }
+
+        function resetSkin() {
+            head.material.color.set(0xffcc99);
+            torso.material.color.set(0x38bdf8);
+            leftArm.material.color.set(0xffcc99);
+            rightArm.material.color.set(0xffcc99);
+            leftLeg.material.color.set(0x1e293b);
+            rightLeg.material.color.set(0x1e293b);
+            hatBase.material.color.set(0x1e293b);
+            hatTop.material.color.set(0x1e293b);
+        }
+
+        function toggleHat() {
+            hasHat = !hasHat;
+            hatGroup.visible = hasHat;
+        }
+
+        function toggleRotate() {
+            autoRotate = !autoRotate;
+        }
+
+        function toggleGame() {
+            const overlay = document.getElementById('game-overlay');
+            const btn = document.getElementById('toggle-game');
+            if (overlay.style.display === 'none') {
+                overlay.style.display = 'flex';
+                btn.innerText = '👁️ Esconder Jogo';
+            } else {
+                overlay.style.display = 'none';
+                btn.innerText = '🎮 Mostrar Jogo';
+            }
+        }
+
+        // Loop de Animação
+        function animate() {
+            requestAnimationFrame(animate);
+            if (autoRotate) {
+                character.rotation.y += 0.008;
+            }
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // Ajuste de tela ao redimensionar
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
